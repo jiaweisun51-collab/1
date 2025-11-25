@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>간단한 브릭 브레이커 게임</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #1a1a1a;
+            font-family: Arial, sans-serif;
+            color: white;
+            padding-top: 20px;
+        }
+        h1 {
+            margin-bottom: 15px;
+            color: #4CAF50;
+        }
+        #gameContainer {
+            position: relative;
+            width: 400px;
+            height: 500px;
+            border: 2px solid #4CAF50;
+            background-color: #2c2c2c;
+            overflow: hidden;
+        }
+        #paddle {
+            position: absolute;
+            width: 80px;
+            height: 15px;
+            background-color: #4CAF50;
+            border-radius: 5px;
+            bottom: 20px;
+            left: 160px;
+        }
+        #ball {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            background-color: #ff5722;
+            border-radius: 50%;
+            left: 192.5px;
+            bottom: 40px;
+        }
+        .brick {
+            position: absolute;
+            width: 70px;
+            height: 20px;
+            background-color: #2196F3;
+            margin: 5px;
+            border-radius: 3px;
+        }
+        #score {
+            margin-top: 15px;
+            font-size: 18px;
+        }
+        #restartBtn {
+            margin-top: 10px;
+            padding: 8px 20px;
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        #restartBtn:hover {
+            background-color: #3d8b40;
+        }
+    </style>
+</head>
+<body>
+    <h1>브릭 브레이커 게임</h1>
+    <div id="score">점수: 0</div>
+    <div id="gameContainer">
+        <div id="paddle"></div>
+        <div id="ball"></div>
+    </div>
+    <button id="restartBtn">재시작</button>
+
+    <script>
+        // 게임 요소 가져오기
+        const gameContainer = document.getElementById('gameContainer');
+        const paddle = document.getElementById('paddle');
+        const ball = document.getElementById('ball');
+        const scoreElement = document.getElementById('score');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // 게임 설정
+        let score = 0;
+        let paddleX = 160;
+        let ballX = 192.5;
+        let ballY = 40;
+        let ballSpeedX = 3;
+        let ballSpeedY = -3;
+        const paddleSpeed = 10;
+
+        // 벽돌 생성
+        const brickRow = 5;
+        const brickCol = 5;
+        const brickGap = 5;
+
+        function createBricks() {
+            for (let i = 0; i < brickRow; i++) {
+                for (let j = 0; j < brickCol; j++) {
+                    const brick = document.createElement('div');
+                    brick.classList.add('brick');
+                    brick.style.left = `${j * (70 + brickGap) + brickGap}px`;
+                    brick.style.top = `${i * (20 + brickGap) + brickGap}px`;
+                    gameContainer.appendChild(brick);
+                }
+            }
+        }
+
+        // 키보드 제어
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' && paddleX > 0) {
+                paddleX -= paddleSpeed;
+            }
+            if (e.key === 'ArrowRight' && paddleX < gameContainer.clientWidth - paddle.clientWidth) {
+                paddleX += paddleSpeed;
+            }
+            paddle.style.left = `${paddleX}px`;
+        });
+
+        // 모바일 터치 제어 (추가)
+        gameContainer.addEventListener('touchmove', (e) => {
+            const touchX = e.touches[0].clientX - gameContainer.getBoundingClientRect().left;
+            const newPaddleX = touchX - paddle.clientWidth / 2;
+            if (newPaddleX >= 0 && newPaddleX <= gameContainer.clientWidth - paddle.clientWidth) {
+                paddleX = newPaddleX;
+                paddle.style.left = `${paddleX}px`;
+            }
+        });
+
+        // 게임 업데이트
+        function updateGame() {
+            // 공 이동
+            ballX += ballSpeedX;
+            ballY += ballSpeedY;
+            ball.style.left = `${ballX}px`;
+            ball.style.top = `${ballY}px`;
+
+            // 벽 충돌 감지
+            if (ballX <= 0 || ballX >= gameContainer.clientWidth - ball.clientWidth) {
+                ballSpeedX *= -1;
+            }
+            if (ballY <= 0) {
+                ballSpeedY *= -1;
+            }
+
+            // 바닥 충돌 (게임 오버)
+            if (ballY >= gameContainer.clientHeight - ball.clientHeight) {
+                alert(`게임 오버! 최종 점수: ${score}`);
+                resetGame();
+                return;
+            }
+
+            // 패들 충돌 감지
+            if (
+                ballY + ball.clientHeight >= paddle.offsetTop &&
+                ballX + ball.clientWidth >= paddleX &&
+                ballX <= paddleX + paddle.clientWidth
+            ) {
+                ballSpeedY *= -1;
+            }
+
+            // 벽돌 충돌 감지
+            const bricks = document.querySelectorAll('.brick');
+            bricks.forEach(brick => {
+                if (
+                    ballY <= brick.offsetTop + brick.clientHeight &&
+                    ballY + ball.clientHeight >= brick.offsetTop &&
+                    ballX + ball.clientWidth >= brick.offsetLeft &&
+                    ballX <= brick.offsetLeft + brick.clientWidth
+                ) {
+                    ballSpeedY *= -1;
+                    brick.remove();
+                    score += 10;
+                    scoreElement.textContent = `점수: ${score}`;
+
+                    // 모든 벽돌 제거 시 승리
+                    if (document.querySelectorAll('.brick').length === 0) {
+                        alert(`승리! 총 점수: ${score}`);
+                        resetGame();
+                    }
+                }
+            });
+
+            requestAnimationFrame(updateGame);
+        }
+
+        // 게임 리셋
+        function resetGame() {
+            // 기본 설정 복원
+            score = 0;
+            paddleX = 160;
+            ballX = 192.5;
+            ballY = 40;
+            ballSpeedX = 3;
+            ballSpeedY = -3;
+
+            // 화면 업데이트
+            scoreElement.textContent = `점수: ${score}`;
+            paddle.style.left = `${paddleX}px`;
+            ball.style.left = `${ballX}px`;
+            ball.style.top = `${ballY}px`;
+
+            // 기존 벽돌 제거 후 새로 생성
+            document.querySelectorAll('.brick').forEach(brick => brick.remove());
+            createBricks();
+        }
+
+        // 재시작 버튼 이벤트
+        restartBtn.addEventListener('click', resetGame);
+
+        // 게임 시작
+        createBricks();
+        updateGame();
+    </script>
+</body>
+</html>
